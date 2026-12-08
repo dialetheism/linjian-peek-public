@@ -84,7 +84,7 @@ public class WalletState {
             for (Map.Entry<String, Double> e : cat.entrySet()) cats.put(e.getKey(), round2(e.getValue()));
             out.put("ok", true);
             out.put("device_id", AppPrefs.device(ctx));
-            out.put("wallet_version", "0.3.9.0-public-wallet-auto-record");
+            out.put("wallet_version", "0.3.9.1-public-wallet-edit-delete");
             out.put("month", month);
             out.put("current_month", currentMonth);
             out.put("is_current_month", currentMonth.equals(month));
@@ -108,6 +108,27 @@ public class WalletState {
             out.put("rules", rules(ctx));
             out.put("summary", "小金库：" + monthLabel(month) + "已花 ¥" + money(spent) + "，预算 ¥" + money(budget) + "，剩余 ¥" + money(remaining) + "；待处理 " + (approvalPending + pending) + " 项，审批记录 " + approvals + " 条。");
         } catch (Exception e) { try { out.put("ok", false).put("error", ScreenshotService.shortMsg(e)); } catch (Exception ignored) {} }
+        return out;
+    }
+
+    /** 返回指定月份全部已入账账单，供小金库本地明细页编辑/删除；不把审批和待确认项混入。 */
+    public static JSONArray recordsForMonth(Context ctx, String targetMonth) {
+        JSONArray out = new JSONArray();
+        try {
+            JSONArray all = records(ctx);
+            String month = (targetMonth == null || targetMonth.trim().length() == 0) ? currentMonth() : targetMonth.trim();
+            long now = System.currentTimeMillis();
+            for (int i = 0; i < all.length(); i++) {
+                JSONObject r = all.optJSONObject(i);
+                if (r == null) continue;
+                String status = r.optString("status", "confirmed");
+                String type = r.optString("type", "expense");
+                boolean isApproval = "approval_request".equals(type) || status.startsWith("approval_");
+                if ("pending".equals(status) || "ignored".equals(status) || isApproval) continue;
+                if (!month.equals(monthKey(r.optLong("created_at_ms", now)))) continue;
+                out.put(r);
+            }
+        } catch (Exception ignored) { }
         return out;
     }
 
